@@ -127,6 +127,8 @@ func roleWildcardPermissions(ctx context.Context, api iamAPI, roleName string) (
 		}
 	}
 
+	slices.Sort(actionPolicies)
+	slices.Sort(resourcePolicies)
 	return hasAction, hasResource, actionPolicies, resourcePolicies, nil
 }
 
@@ -192,8 +194,10 @@ func principalIsExternal(raw json.RawMessage, ownAccountID string) bool {
 		return false
 	}
 
-	if len(p.Federated) > 0 {
-		return true
+	for _, v := range jsonStringList(p.Federated) {
+		if strings.TrimSpace(v) != "" {
+			return true
+		}
 	}
 
 	for _, v := range jsonStringList(p.AWS) {
@@ -344,7 +348,8 @@ func parsePolicyStatements(doc string) ([]iamStatement, error) {
 // Principal.AWS, ...). Returns nil if raw is neither shape (e.g. an
 // object, as Principal is when it's not just "*").
 func jsonStringList(raw json.RawMessage) []string {
-	if len(raw) == 0 {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
 		return nil
 	}
 

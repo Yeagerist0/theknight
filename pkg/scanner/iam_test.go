@@ -227,6 +227,11 @@ func TestDiscoverIAM_PublicAssumability(t *testing.T) {
 			wantPublic: true,
 		},
 		{
+			name:       "federated null is not external",
+			trustDoc:   `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com","Federated":null},"Action":"sts:AssumeRole"}]}`,
+			wantPublic: false,
+		},
+		{
 			name:       "same-account AWS principal",
 			trustDoc:   fmt.Sprintf(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::%s:role/other-role"},"Action":"sts:AssumeRole"}]}`, ownAccount),
 			wantPublic: false,
@@ -280,6 +285,36 @@ func TestAccountIDFromARN(t *testing.T) {
 	for _, tt := range tests {
 		if got := accountIDFromARN(tt.arn); got != tt.want {
 			t.Errorf("accountIDFromARN(%q) = %q, want %q", tt.arn, got, tt.want)
+		}
+	}
+}
+
+func TestDiscoverIAM_PolicyListOrderDeterministic(t *testing.T) {
+	fake := &fakeIAM{
+		roles: []types.Role{
+			{RoleName: aws.String("multi-policy"), Arn: aws.String("arn:aws:iam::123456789012:role/multi-policy")},
+		},
+		inlinePolicies: map[string]map[string]string{
+			"multi-policy": {
+				"ZPolicy": `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}`,
+				"APolicy": `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"s3:*"}]}`,
+				"MPolicy": `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}`,
+			},
+		},
+	}
+
+	resources, err := discoverIAM(context.Background(), fake)
+	if err != nil {
+		t.Fatalf("discoverIAM() error = %v", err)
+	}
+	got, _ := resources[0].Metadata["action_wildcard_policies"].([]string)
+	want := []string{"APolicy", "MPolicy", "ZPolicy"}
+	if len(got) != len(want) {
+		t.Fatalf("action_wildcard_policies = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("action_wildcard_policies[%d] = %q, want %q (full=%v)", i, got[i], want[i], got)
 		}
 	}
 }
