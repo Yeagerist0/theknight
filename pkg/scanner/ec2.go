@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -108,6 +109,7 @@ func openIngress(perms []types.IpPermission) (openPorts []int32, openAll, ipv4Op
 		}
 	}
 
+	slices.Sort(openPorts)
 	return openPorts, openAll, ipv4Open, ipv6Open
 }
 

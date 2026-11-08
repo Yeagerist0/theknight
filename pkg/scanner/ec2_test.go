@@ -222,3 +222,37 @@ func TestDiscoverSecurityGroups_RestrictedCIDRNotFlagged(t *testing.T) {
 		t.Errorf("open_all_ports = %v, want false", got)
 	}
 }
+
+func TestDiscoverSecurityGroups_SortsOpenPorts(t *testing.T) {
+	fake := &fakeEC2{
+		groups: []types.SecurityGroup{
+			{
+				GroupId:   aws.String("sg-order"),
+				GroupName: aws.String("multi-port"),
+				IpPermissions: []types.IpPermission{
+					{
+						IpProtocol: aws.String("tcp"),
+						FromPort:   aws.Int32(5432),
+						ToPort:     aws.Int32(5432),
+						IpRanges:   []types.IpRange{{CidrIp: aws.String("0.0.0.0/0")}},
+					},
+					{
+						IpProtocol: aws.String("tcp"),
+						FromPort:   aws.Int32(22),
+						ToPort:     aws.Int32(22),
+						IpRanges:   []types.IpRange{{CidrIp: aws.String("0.0.0.0/0")}},
+					},
+				},
+			},
+		},
+	}
+
+	resources, err := discoverSecurityGroups(context.Background(), fake, "us-east-1")
+	if err != nil {
+		t.Fatalf("discoverSecurityGroups() error = %v", err)
+	}
+	ports, _ := resources[0].Metadata["open_ingress_ports"].([]int32)
+	if len(ports) != 2 || ports[0] != 22 || ports[1] != 5432 {
+		t.Errorf("open_ingress_ports = %v, want [22 5432]", ports)
+	}
+}
