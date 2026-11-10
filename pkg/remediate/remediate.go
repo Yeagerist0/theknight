@@ -57,7 +57,7 @@ func SafeIdent(name string) string {
 	if ident == "" {
 		return "resource"
 	}
-	if ident[0] >= '0' && ident[0] <= '9' {
+	if (ident[0] >= '0' && ident[0] <= '9') || ident[0] == '-' {
 		ident = "_" + ident
 	}
 	return ident

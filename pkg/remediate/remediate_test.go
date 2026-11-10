@@ -27,6 +27,8 @@ func TestSafeIdent(t *testing.T) {
 		{"My SG!", "My_SG"},
 		{"", "resource"},
 		{"123-web", "_123-web"},
+		{"-leading-dash", "_-leading-dash"},
+		{"___", "resource"},
 	}
 
 	for _, tt := range tests {
