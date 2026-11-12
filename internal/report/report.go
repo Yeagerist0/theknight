@@ -14,6 +14,16 @@ import (
 	"github.com/Yeagerist0/theknight/pkg/rules"
 )
 
+// ValidateFormat checks that format is supported by Write ("table", "", or "json").
+func ValidateFormat(format string) error {
+	switch format {
+	case "json", "table", "":
+		return nil
+	default:
+		return fmt.Errorf("unknown output format %q", format)
+	}
+}
+
 // Write renders findings in the requested format ("table" or "json") to w.
 // findings is expected to already be in the desired display order —
 // rules.Evaluate returns most-severe-first, and Write doesn't re-sort.
@@ -69,8 +79,7 @@ func writeTable(w io.Writer, findings []rules.Finding) error {
 // forge table structure.
 func sanitizeCell(s string) string {
 	return strings.Map(func(r rune) rune {
-		switch r {
-		case '\t', '\n', '\r':
+		if r < 0x20 || r == 0x7f {
 			return ' '
 		}
 		return r

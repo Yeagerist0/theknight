@@ -209,6 +209,33 @@ func TestColorize_UnknownSeverityReturnsTextUnchanged(t *testing.T) {
 	}
 }
 
+func TestWrite_TableStripsTerminalControlCharacters(t *testing.T) {
+	findings := []rules.Finding{{
+		RuleID:   "sg-open-ingress",
+		Resource: scanner.Resource{ID: "sg-\x1b[31mred\x1b[0m", Type: "aws_security_group"},
+		Severity: rules.SeverityHigh,
+		Title:    "Security group open",
+	}}
+	var buf bytes.Buffer
+	if err := Write(&buf, "table", findings); err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	if strings.ContainsRune(buf.String(), '\x1b') {
+		t.Fatalf("table output kept ESC control character: %q", buf.String())
+	}
+}
+
+func TestValidateFormat(t *testing.T) {
+	for _, valid := range []string{"", "table", "json"} {
+		if err := ValidateFormat(valid); err != nil {
+			t.Errorf("ValidateFormat(%q) unexpected error: %v", valid, err)
+		}
+	}
+	if err := ValidateFormat("csv"); err == nil {
+		t.Fatal("ValidateFormat(\"csv\") = nil, want error")
+	}
+}
+
 func keysOf(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
