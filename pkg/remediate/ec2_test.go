@@ -248,3 +248,29 @@ func TestSGRestrictIngressCIDR_AllPorts_GroupNameIsEscaped(t *testing.T) {
 		}
 	}
 }
+
+func TestSGRestrictIngressCIDR_DeterministicPortOrder(t *testing.T) {
+	f := rules.Finding{
+		RemediationID: "sg-restrict-ingress-cidr",
+		Resource: scanner.Resource{
+			ID:   "sg-unsorted",
+			Type: "aws_security_group",
+			Metadata: map[string]any{
+				"group_name":         "db-sg",
+				"open_ingress_ports": []int32{5432, 22, 3306},
+				"open_all_ports":     false,
+			},
+		},
+	}
+
+	fix, ok, err := Generate(f)
+	if err != nil || !ok {
+		t.Fatalf("Generate() = (%v, %v), want ok=true, err=nil", ok, err)
+	}
+	idx22 := strings.Index(fix.Terraform, "ingress_22")
+	idx3306 := strings.Index(fix.Terraform, "ingress_3306")
+	idx5432 := strings.Index(fix.Terraform, "ingress_5432")
+	if idx22 < 0 || idx3306 < 0 || idx5432 < 0 || !(idx22 < idx3306 && idx3306 < idx5432) {
+		t.Fatalf("Terraform blocks are not deterministically sorted by port:\n%s", fix.Terraform)
+	}
+}

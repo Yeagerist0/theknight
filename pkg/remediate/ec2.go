@@ -2,6 +2,7 @@ package remediate
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Yeagerist0/theknight/pkg/rules"
@@ -46,8 +47,11 @@ func sgRestrictIngressCIDR(f rules.Finding) (Fix, error) {
 		}, nil
 	}
 
+	sortedPorts := append([]int32(nil), openPorts...)
+	slices.Sort(sortedPorts)
+
 	var blocks []string
-	for _, port := range openPorts {
+	for _, port := range sortedPorts {
 		blocks = append(blocks, fmt.Sprintf(`resource "aws_security_group_rule" "%s_ingress_%d" {
   type              = "ingress"
   security_group_id = %q
@@ -62,7 +66,7 @@ func sgRestrictIngressCIDR(f rules.Finding) (Fix, error) {
 		Finding: f,
 		Explanation: fmt.Sprintf(
 			"Security group %q (%q) allows ingress from %s on port(s) %v. Restrict the source CIDR to a known, trusted range instead of the open internet.",
-			groupID, groupName, cidrText, openPorts,
+			groupID, groupName, cidrText, sortedPorts,
 		),
 		Terraform: strings.Join(blocks, "\n\n") + "\n",
 	}, nil
