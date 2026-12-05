@@ -340,7 +340,7 @@ func TestPRBody_BriefingSectionOnlyWhenPresent(t *testing.T) {
 	}
 
 	with := prBody([]FileFix{briefedFix(""), briefedFix("The group is open to 0.0.0.0/0, a critical exposure.")})
-	if !strings.Contains(with, "### Reviewer briefings") || !strings.Contains(with, "- `sg-0a1b2c3d4e5f60718`: The group is open to 0.0.0.0/0, a critical exposure.") {
+	if !strings.Contains(with, "### Reviewer briefings") || !strings.Contains(with, "- <code>sg-0a1b2c3d4e5f60718</code>: The group is open to 0.0.0.0/0, a critical exposure.") {
 		t.Fatalf("briefing section missing or wrong:\n%s", with)
 	}
 	if !strings.Contains(with, "not by a model") {
