@@ -113,6 +113,7 @@ func TestFilter(t *testing.T) {
 		wantIDs []string
 	}{
 		{SeverityLow, []string{"low-finding", "medium-finding", "high-finding", "critical-finding"}},
+		{SeverityMedium, []string{"medium-finding", "high-finding", "critical-finding"}},
 		{SeverityHigh, []string{"high-finding", "critical-finding"}},
 		{SeverityCritical, []string{"critical-finding"}},
 	}
@@ -145,5 +146,36 @@ func TestFilter_UnknownFindingSeverityExcluded(t *testing.T) {
 	got := Filter(findings, SeverityLow)
 	if len(got) != 0 {
 		t.Errorf("Filter() = %d findings, want 0 (a finding with an unrecognized severity shouldn't pass any threshold)", len(got))
+	}
+}
+
+func TestEvaluate_EmptyResourcesReturnsEmpty(t *testing.T) {
+	if got := Evaluate(nil); len(got) != 0 {
+		t.Errorf("Evaluate(nil) returned %d findings, want 0", len(got))
+	}
+}
+
+func TestEvaluate_PubliclyAssumableIAMRoleEscalatesToCritical(t *testing.T) {
+	resources := []scanner.Resource{{
+		ID:   "arn:aws:iam::123456789012:role/external-admin",
+		Type: "aws_iam_role",
+		Metadata: map[string]any{
+			"role_name":                  "external-admin",
+			"has_wildcard_action":        true,
+			"has_wildcard_resource":      true,
+			"action_wildcard_policies":   []string{"AdminPolicy"},
+			"resource_wildcard_policies": []string{"AdminPolicy"},
+			"publicly_assumable":         true,
+		},
+	}}
+
+	findings := Evaluate(resources)
+	if len(findings) != 2 {
+		t.Fatalf("Evaluate() returned %d findings, want 2", len(findings))
+	}
+	for _, f := range findings {
+		if f.Severity != SeverityCritical {
+			t.Errorf("%s severity = %s, want critical when publicly_assumable=true", f.RuleID, f.Severity)
+		}
 	}
 }
