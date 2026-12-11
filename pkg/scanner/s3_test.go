@@ -418,3 +418,23 @@ func TestDiscoverS3_PartialFailureStillReportsBucket(t *testing.T) {
 		t.Errorf("public_access_block_enabled = %v, want true (that call succeeded independently of the ACL failure)", got)
 	}
 }
+
+func TestDiscoverS3_PolicyDetectsHeadAndRestoreActions(t *testing.T) {
+	fake := &fakeS3{
+		buckets: []types.Bucket{{Name: aws.String("metadata-and-restore")}},
+		policyPublic: map[string]bool{"metadata-and-restore": true},
+		policyDocs: map[string]string{
+			"metadata-and-restore": `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":[" s3:HeadObject ","s3:RestoreObject"],"Resource":"arn:aws:s3:::metadata-and-restore/*"}]}`,
+		},
+		blockEnabled: map[string]bool{"metadata-and-restore": false},
+	}
+
+	resources, err := discoverS3(context.Background(), fake, &fakeS3Control{}, "")
+	if err != nil {
+		t.Fatalf("discoverS3() error = %v", err)
+	}
+	r := resources[0]
+	if r.Metadata["policy_public_read"] != true || r.Metadata["policy_public_write"] != true {
+		t.Fatalf("expected HeadObject + RestoreObject to mark read and write public, got %v", r.Metadata)
+	}
+}

@@ -287,22 +287,27 @@ func s3PrincipalIsPublic(raw json.RawMessage) bool {
 }
 
 func s3ActionGrantsRead(action string) bool {
+	lower := strings.ToLower(strings.TrimSpace(action))
 	switch {
-	case action == "*", strings.EqualFold(action, "s3:*"):
+	case lower == "*", lower == "s3:*":
 		return true
-	case strings.HasPrefix(strings.ToLower(action), "s3:get"),
-		strings.HasPrefix(strings.ToLower(action), "s3:list"):
+	case strings.HasPrefix(lower, "s3:get"),
+		strings.HasPrefix(lower, "s3:list"),
+		lower == "s3:headobject":
 		return true
 	}
 	return false
 }
 
 func s3ActionGrantsWrite(action string) bool {
+	lower := strings.ToLower(strings.TrimSpace(action))
 	switch {
-	case action == "*", strings.EqualFold(action, "s3:*"):
+	case lower == "*", lower == "s3:*":
 		return true
-	case strings.HasPrefix(strings.ToLower(action), "s3:put"),
-		strings.HasPrefix(strings.ToLower(action), "s3:delete"):
+	case strings.HasPrefix(lower, "s3:put"),
+		strings.HasPrefix(lower, "s3:delete"),
+		lower == "s3:restoreobject",
+		lower == "s3:replicateobject":
 		return true
 	}
 	return false
