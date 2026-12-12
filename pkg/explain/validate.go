@@ -95,8 +95,12 @@ func Validate(f rules.Finding, text string) error {
 		}
 		masked = re.ReplaceAllString(masked, " ")
 	}
+	knownNums := make(map[string]bool)
+	for _, tok := range reNumber.FindAllString(known, -1) {
+		knownNums[tok] = true
+	}
 	for _, tok := range reNumber.FindAllString(masked, -1) {
-		if !strings.Contains(known, tok) {
+		if !knownNums[tok] {
 			return &Rejection{ReasonInventedIdent, tok}
 		}
 	}

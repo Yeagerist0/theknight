@@ -178,3 +178,20 @@ func TestValidateDoesNotMistakeAWSAccountForACommand(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateRejectsNumberSubstringFalsePositive(t *testing.T) {
+	f := rules.Finding{
+		RuleID:      "sg-port-8080",
+		Severity:    rules.SeverityHigh,
+		Title:       "Security group allows port 8080 from 0.0.0.0/0",
+		Description: "Port 8080 is open to 0.0.0.0/0 on sg-0a1b2c3d4e5f60718.",
+		Resource:    scanner.Resource{ID: "sg-0a1b2c3d4e5f60718", Type: "aws_security_group", Region: "us-east-1"},
+	}
+	var rej *Rejection
+	if err := Validate(f, "Port 80 is exposed to 0.0.0.0/0, a high severity issue."); !errors.As(err, &rej) || rej.Reason != ReasonInventedIdent {
+		t.Fatalf("invented port 80 matched substring of 8080: got %v, want %s", err, ReasonInventedIdent)
+	}
+	if err := Validate(f, "Port 8080 is exposed to 0.0.0.0/0, a high severity issue."); err != nil {
+		t.Fatalf("exact port 8080 should pass: %v", err)
+	}
+}
