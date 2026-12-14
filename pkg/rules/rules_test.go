@@ -179,3 +179,14 @@ func TestEvaluate_PubliclyAssumableIAMRoleEscalatesToCritical(t *testing.T) {
 		}
 	}
 }
+
+func TestRankOfTreatsUnknownSeverityBelowLowAndRegisterIgnoresNil(t *testing.T) {
+	if rankOf(Severity("unknown")) >= rankOf(SeverityLow) {
+		t.Fatalf("unknown severity must rank strictly below low")
+	}
+	before := len(registry)
+	Register(nil)
+	if len(registry) != before {
+		t.Fatalf("Register(nil) altered registry length from %d to %d", before, len(registry))
+	}
+}

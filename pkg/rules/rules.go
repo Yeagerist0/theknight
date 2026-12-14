@@ -58,6 +58,13 @@ type Rule interface {
 	Evaluate(r scanner.Resource) (Finding, bool)
 }
 
+func rankOf(s Severity) int {
+	if r, ok := severityRank[s]; ok {
+		return r
+	}
+	return -1
+}
+
 // Evaluate runs every registered rule against every resource, returning
 // findings ordered most-severe first. The sort is stable, so findings of
 // equal severity keep their original resource/rule discovery order rather
@@ -76,7 +83,7 @@ func Evaluate(resources []scanner.Resource) []Finding {
 	}
 
 	sort.SliceStable(findings, func(i, j int) bool {
-		return severityRank[findings[i].Severity] > severityRank[findings[j].Severity]
+		return rankOf(findings[i].Severity) > rankOf(findings[j].Severity)
 	})
 
 	return findings
@@ -108,5 +115,8 @@ var registry []Rule
 // this from an init() in their own file, so adding a new check never
 // requires touching this package.
 func Register(r Rule) {
+	if r == nil {
+		return
+	}
 	registry = append(registry, r)
 }
