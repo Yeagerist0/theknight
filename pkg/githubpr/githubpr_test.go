@@ -350,3 +350,18 @@ func TestPRBody_BriefingSectionOnlyWhenPresent(t *testing.T) {
 		t.Fatal("the heading must appear once")
 	}
 }
+
+func TestPRTitle_TruncatesLongIdentifiersAndRejectsNilClient(t *testing.T) {
+	longID := "arn:aws:iam::123456789012:role/" + strings.Repeat("a", 260)
+	f := briefedFix("")
+	f.Finding.Resource.ID = longID
+	title := prTitle([]FileFix{f})
+	if len([]rune(title)) > 256 || !strings.HasSuffix(title, "...") {
+		t.Fatalf("prTitle len=%d title=%q, want <=256 runes ending with ...", len([]rune(title)), title)
+	}
+
+	var nilClient *Client
+	if _, err := nilClient.CreatePR(t.Context(), "acme", "infra", "main", sampleFixes()); err == nil {
+		t.Fatal("expected error from nil Client.CreatePR")
+	}
+}

@@ -64,7 +64,11 @@ func FixFilePath(f rules.Finding) string {
 // per fix, in a single new commit on a new branch off the repo's default
 // branch (or baseBranch, if non-empty). Returns the PR's HTML URL.
 func (c *Client) CreatePR(ctx context.Context, owner, repo, baseBranch string, fixes []FileFix) (string, error) {
-	if owner == "" || repo == "" || strings.ContainsAny(owner+repo, "/ \t\r\n") {
+	if c == nil || c.gh == nil {
+		return "", fmt.Errorf("github client is not initialized")
+	}
+	if owner == "" || repo == "" || owner != strings.TrimSpace(owner) || repo != strings.TrimSpace(repo) ||
+		strings.ContainsAny(owner+repo, "/ \t\r\n") {
 		return "", fmt.Errorf("invalid GitHub repository %q/%q", owner, repo)
 	}
 	if len(fixes) == 0 {
@@ -225,10 +229,18 @@ func commitMessage(fixes []FileFix) string {
 }
 
 func prTitle(fixes []FileFix) string {
+	const maxPRTitle = 256
+	var title string
 	if len(fixes) == 1 {
-		return fmt.Sprintf("theknight: fix %s on %s", singleLine(fixes[0].Finding.RuleID), singleLine(fixes[0].Finding.Resource.ID))
+		title = fmt.Sprintf("theknight: fix %s on %s", singleLine(fixes[0].Finding.RuleID), singleLine(fixes[0].Finding.Resource.ID))
+	} else {
+		title = fmt.Sprintf("theknight: fix %d misconfigurations", len(fixes))
 	}
-	return fmt.Sprintf("theknight: fix %d misconfigurations", len(fixes))
+	runes := []rune(title)
+	if len(runes) > maxPRTitle {
+		return string(runes[:maxPRTitle-3]) + "..."
+	}
+	return title
 }
 
 func prBody(fixes []FileFix) string {
